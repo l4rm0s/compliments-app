@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+<!-- PWA мета-теги -->
+<meta name="theme-color" content="#ff85a2">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Комплименты">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<title>Комплименты для любимой 💕</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(135deg, #ff9a9e 0%, #fad0c4 50%, #ffd1ff 100%);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 20px;
+    /* Учитываем "чёлку" iPhone */
+    padding-top: calc(20px + env(safe-area-inset-top));
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    color: #4a2545;
+  }
+  .app {
+    background: rgba(255,255,255,0.9);
+    backdrop-filter: blur(10px);
+    border-radius: 24px;
+    padding: 30px;
+    max-width: 480px;
+    width: 100%;
+    box-shadow: 0 20px 60px rgba(200,80,120,0.3);
+    text-align: center;
+  }
+  h1 { font-size: 1.6rem; margin-bottom: 6px; }
+  .subtitle { font-size: 0.9rem; color: #a06080; margin-bottom: 20px; }
+
+  .categories {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 20px;
+  }
+  .cat-btn {
+    padding: 8px 14px;
+    border: 2px solid #ff85a2;
+    background: transparent;
+    color: #d14d72;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: 0.2s;
+  }
+  .cat-btn.active { background: #ff85a2; color: white; }
+
+  .compliment-box {
+    background: linear-gradient(135deg, #fff0f5, #ffe4ec);
+    border-radius: 18px;
+    padding: 30px 20px;
+    min-height: 120px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    line-height: 1.5;
+    margin-bottom: 20px;
+    transition: 0.3s;
+  }
+  .compliment-box.animate { animation: pop 0.4s ease; }
+  @keyframes pop {
+    0% { transform: scale(0.9); opacity: 0.5; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  .main-btn {
+    background: linear-gradient(135deg, #ff6b9d, #c44569);
+    color: white;
+    border: none;
+    padding: 16px 30px;
+    font-size: 1.1rem;
+    border-radius: 30px;
+    cursor: pointer;
+    width: 100%;
+    box-shadow: 0 8px 20px rgba(196,69,105,0.4);
+    transition: 0.2s;
+    margin-bottom: 16px;
+  }
+  .main-btn:active { transform: translateY(2px); }
+
+  .actions { display: flex; gap: 10px; margin-bottom: 20px; }
+  .action-btn {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 14px;
+    background: #ffe0ea;
+    color: #d14d72;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: 0.2s;
+  }
+  .action-btn:active { background: #ffcada; }
+  .action-btn.fav-active { background: #ffcc00; color: #7a4d00; }
+
+  .reminder {
+    background: #fff5f9;
+    border-radius: 14px;
+    padding: 14px;
+    font-size: 0.85rem;
+    margin-bottom: 16px;
+  }
+  .reminder label { display: flex; align-items: center; gap: 8px; cursor: pointer; justify-content: center; }
+
+  .favorites { text-align: left; margin-top: 10px; }
+  .favorites h3 { font-size: 1rem; margin-bottom: 10px; color: #d14d72; }
+  .fav-item {
+    background: #fff0f5;
+    padding: 10px 12px;
+    border-radius: 12px;
+    margin-bottom: 8px;
+    font-size: 0.9rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .fav-item button { background: none; border: none; cursor: pointer; color: #c44569; font-size: 1.1rem; }
+
+  .toast {
+    position: fixed;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    background: #4a2545;
+    color: white;
+    padding: 12px 24px;
+    border-radius: 20px;
+    opacity: 0;
+    transition: 0.3s;
+    pointer-events: none;
+    z-index: 1000;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Комплименты для любимой 💕</h1>
+  <p class="subtitle">Одна кнопка — море нежности</p>
+
+  <div class="categories" id="categories"></div>
+  <div class="compliment-box" id="complimentBox">Нажми на кнопку ниже ✨</div>
+  <button class="main-btn" id="generateBtn">💖 Сгенерировать комплимент</button>
+
+  <div class="actions">
+    <button class="action-btn" id="favBtn">⭐ В избранное</button>
+    <button class="action-btn" id="copyBtn">📋 Скопировать</button>
+    <button class="action-btn" id="shareBtn">📤 Поделиться</button>
+  </div>
+
+  <div class="reminder">
+    <label>
+      <input type="checkbox" id="reminderToggle">
+      🔔 Ежедневное напоминание (в 10:00)
+    </label>
+  </div>
+
+  <div class="favorites" id="favSection" style="display:none;">
+    <h3>⭐ Избранное</h3>
+    <div id="favList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const compliments = {
+  mood: [
+    "Твоя улыбка делает мой день ярче любого солнца ☀️",
+    "Рядом с тобой даже обычный вторник кажется праздником 🎉",
+    "Ты — моё любимое настроение 💫",
+    "Когда ты смеёшься, весь мир становится добрее 😊",
+    "Ты как утренний кофе — заряжаешь меня энергией на весь день ☕",
+    "С тобой любой момент превращается в самый счастливый 🥰"
+  ],
+  support: [
+    "Ты сильнее, чем думаешь, и я всегда рядом 💪❤️",
+    "Что бы ни случилось — мы справимся вместе 🤝",
+    "Я верю в тебя больше, чем ты можешь представить 🌟",
+    "Ты — моя опора, и я твоя. Мы команда 💞",
+    "Даже в трудный день ты остаёшься самой прекрасной 🌸",
+    "Всё будет хорошо, ведь у тебя есть я, а у меня — ты 🫂"
+  ],
+  jokes: [
+    "Ты настолько красива, что Wi-Fi ловит лучше рядом с тобой 📶😄",
+    "Если бы за красоту брали налоги — ты была бы банкротом 💸😂",
+    "Ты как пицца — идеальна в любом виде 🍕❤️",
+    "Google не смог найти никого прекраснее тебя. Я проверял 🔍😏",
+    "Ты украла моё сердце... верни, пожалуйста. Хотя нет, оставь себе 💘😆",
+    "Ты 10 из 10, но я бы поставил 11, потому что баг в системе 🐞💕"
+  ]
+};
+const categoryNames = { mood: "😊 Настроение", support: "💪 Поддержка", jokes: "😄 Шутки" };
+
+let currentCategory = "mood";
+let currentText = "";
+let favorites = JSON.parse(localStorage.getItem("favorites") || "[]");
+
+const catContainer = document.getElementById("categories");
+Object.keys(categoryNames).forEach(key => {
+  const btn = document.createElement("button");
+  btn.className = "cat-btn" + (key === currentCategory ? " active" : "");
+  btn.textContent = categoryNames[key];
+  btn.onclick = () => {
+    currentCategory = key;
+    document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+  };
+  catContainer.appendChild(btn);
+});
+
+const box = document.getElementById("complimentBox");
+document.getElementById("generateBtn").onclick = () => {
+  const list = compliments[currentCategory];
+  let text;
+  do { text = list[Math.floor(Math.random() * list.length)]; }
+  while (text === currentText && list.length > 1);
+  currentText = text;
+  box.textContent = text;
+  box.classList.remove("animate");
+  void box.offsetWidth;
+  box.classList.add("animate");
+  updateFavBtn();
+};
+
+const toast = document.getElementById("toast");
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add("show");
+  setTimeout(() => toast.classList.remove("show"), 2000);
+}
+
+const favBtn = document.getElementById("favBtn");
+function updateFavBtn() {
+  if (favorites.includes(currentText)) {
+    favBtn.textContent = "⭐ В избранном";
+    favBtn.classList.add("fav-active");
+  } else {
+    favBtn.textContent = "⭐ В избранное";
+    favBtn.classList.remove("fav-active");
+  }
+}
+favBtn.onclick = () => {
+  if (!currentText) { showToast("Сначала сгенерируй комплимент 😉"); return; }
+  if (favorites.includes(currentText)) {
+    favorites = favorites.filter(f => f !== currentText);
+    showToast("Удалено из избранного");
+  } else {
+    favorites.push(currentText);
+    showToast("Добавлено в избранное ⭐");
+  }
+  localStorage.setItem("favorites", JSON.stringify(favorites));
+  updateFavBtn();
+  renderFavorites();
+};
+
+function renderFavorites() {
+  const section = document.getElementById("favSection");
+  const list = document.getElementById("favList");
+  if (favorites.length === 0) { section.style.display = "none"; return; }
+  section.style.display = "block";
+  list.innerHTML = "";
+  favorites.forEach((f, i) => {
+    const div = document.createElement("div");
+    div.className = "fav-item";
+    div.innerHTML = `<span>${f}</span>`;
+    const del = document.createElement("button");
+    del.textContent = "🗑️";
+    del.onclick = () => {
+      favorites.splice(i, 1);
+      localStorage.setItem("favorites", JSON.stringify(favorites));
+      renderFavorites();
+      updateFavBtn();
+    };
+    div.appendChild(del);
+    list.appendChild(div);
+  });
+}
+renderFavorites();
+
+document.getElementById("copyBtn").onclick = async () => {
+  if (!currentText) { showToast("Сначала сгенерируй комплимент 😉"); return; }
+  try {
+    await navigator.clipboard.writeText(currentText);
+    showToast("Скопировано 📋");
+  } catch { showToast("Не удалось скопировать 😕"); }
+};
+
+document.getElementById("shareBtn").onclick = async () => {
+  if (!currentText) { showToast("Сначала сгенерируй комплимент 😉"); return; }
+  if (navigator.share) {
+    try { await navigator.share({ title: "Комплимент для тебя 💕", text: currentText }); } catch {}
+  } else {
+    try {
+      await navigator.clipboard.writeText(currentText);
+      showToast("Скопировано 📋");
+    } catch { showToast("Поделиться недоступно 😕"); }
+  }
+};
+
+const reminderToggle = document.getElementById("reminderToggle");
+reminderToggle.checked = localStorage.getItem("reminder") === "on";
+reminderToggle.onchange = async () => {
+  if (reminderToggle.checked) {
+    if (!("Notification" in window)) { showToast("Уведомления не поддерживаются 😕"); reminderToggle.checked = false; return; }
+    const perm = await Notification.requestPermission();
+    if (perm === "granted") {
+      localStorage.setItem("reminder", "on");
+      showToast("Напоминание включено 🔔");
+      scheduleReminder();
+    } else { showToast("Разреши уведомления"); reminderToggle.checked = false; }
+  } else {
+    localStorage.setItem("reminder", "off");
+    showToast("Напоминание выключено");
+  }
+};
+function scheduleReminder() {
+  const now = new Date();
+  const target = new Date();
+  target.setHours(10, 0, 0, 0);
+  if (target <= now) target.setDate(target.getDate() + 1);
+  setTimeout(() => {
+    if (localStorage.getItem("reminder") === "on" && Notification.permission === "granted") {
+      const all = [...compliments.mood, ...compliments.support, ...compliments.jokes];
+      new Notification("💕 Комплимент дня", { body: all[Math.floor(Math.random() * all.length)] });
+    }
+    scheduleReminder();
+  }, target - now);
+}
+if (localStorage.getItem("reminder") === "on") scheduleReminder();
+
+// ==== Регистрируем Service Worker (для офлайн-режима) ====
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("service-worker.js")
+      .then(() => console.log("Service Worker зарегистрирован ✅"))
+      .catch(err => console.log("Ошибка SW:", err));
+  });
+}
+</script>
+</body>
+</html>
